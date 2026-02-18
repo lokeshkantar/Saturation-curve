@@ -19,6 +19,7 @@ Created on Thu Jan 22 12:07:26 2026
 # ============================================================
 from pathlib import Path
 from io import BytesIO
+import json
 
 import numpy as np
 import pandas as pd
@@ -31,8 +32,8 @@ from openpyxl.utils import get_column_letter
 
 # ------------------ USER SETTINGS ------------------
 # If using a raw string (r"..."), don't end it with a single backslash.
-INPUT_DIR  = Path(r"C:\Users\BalasundaramL\Downloads")
-INPUT_FILE = "lidl_response_curves.csv"
+INPUT_DIR  = Path(r"C:\Users\BalasundaramL\Music\Automation\Saturation curve")
+INPUT_FILE = "Total_radio_repair.csv"  # Can be .csv or .json
 # ---------------------------------------------------
 
 plt.rcParams.update({
@@ -41,6 +42,33 @@ plt.rcParams.update({
     "axes.labelsize": 10,
     "legend.fontsize": 9,
 })
+
+# ------------------ FILE LOADING ------------------
+def load_json_to_dataframe(json_path):
+    """
+    Load a JSON file where each key maps to an array of values.
+    Convert it to a pandas DataFrame where each key becomes a column.
+    """
+    with open(json_path, 'r', encoding='utf-8') as f:
+        data = json.load(f)
+    
+    # Create DataFrame from the dict of arrays
+    df = pd.DataFrame(data)
+    return df
+
+def load_input_file(file_path):
+    """
+    Load either CSV or JSON file and return as DataFrame.
+    Auto-detects format based on file extension.
+    """
+    if file_path.suffix.lower() == '.json':
+        df = load_json_to_dataframe(file_path)
+    elif file_path.suffix.lower() == '.csv':
+        df = pd.read_csv(file_path)
+    else:
+        raise ValueError(f"Unsupported file format: {file_path.suffix}. Use .csv or .json")
+    
+    return df
 
 # ------------------ HELPERS ------------------
 def sanitize_sheet_name(name: str) -> str:
@@ -326,7 +354,9 @@ def main():
     # Output Excel in the SAME folder
     out_xlsx = INPUT_DIR / f"{Path(INPUT_FILE).stem}_channel_uid_report.xlsx"
 
-    df = pd.read_csv(in_path)
+    # Load data (auto-detects JSON or CSV)
+    df = load_input_file(in_path)
+    
     # Normalize column names
     df.columns = [c.strip().strip('"') for c in df.columns]
 
@@ -423,7 +453,12 @@ def main():
             ws_summary.column_dimensions[get_column_letter(col_idx)].width = [24, 24, 16, 18, 12, 16][col_idx-1]
         ws_summary.freeze_panes = "A3"
 
+    # Export converted data to CSV
+    out_csv = INPUT_DIR / f"{Path(INPUT_FILE).stem}_converted.csv"
+    df.to_csv(out_csv, index=False, encoding='utf-8')
+    
     print(f"Done. Excel created at: {out_xlsx.resolve()}")
+    print(f"CSV created at: {out_csv.resolve()}")
 
 if __name__ == "__main__":
     main()
